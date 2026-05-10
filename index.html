@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>물결파와 매질의 진동 가상실험</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
+        }
+
+        body {
+            /* 빈 공간(레터박스) 배경색 설정 */
+            background-color: #222; 
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 1280x720 고정 도화지 (Auto-Scaling 대상) */
+        #app-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform-origin: center;
+            width: 1280px;
+            height: 720px;
+            background-color: #e0f7fa; /* 기존 body 배경색 */
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* 도화지를 넘어가는 요소 완벽 차단 */
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        header {
+            background-color: #00838f;
+            color: white;
+            padding: 12px 20px;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            z-index: 10;
+            transition: background-color 0.5s;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+            color: #ffeb3b;
+        }
+
+        header p {
+            font-size: 1rem;
+            color: #b2ebf2;
+            word-break: keep-all;
+            line-height: 1.4;
+        }
+
+        main {
+            flex-grow: 1; /* 남은 720px 내부 공간을 자동으로 꽉 채움 */
+            position: relative;
+            width: 100%;
+            /* background: linear-gradient(to bottom, #e1f5fe 0%, #b3e5fc 100%); */
+            background: linear-gradient(to bottom, #e1f5fe 0%, #b3e5fc 100%);
+            overflow: hidden;
+        }
+
+        /* 컨트롤 버튼 컨테이너 */
+        .controls {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            display: flex;
+            gap: 10px;
+            z-index: 20;
+        }
+
+        .btn {
+            padding: 10px 15px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: 0.2s;
+        }
+        .btn:active { transform: scale(0.95); }
+        
+        #btn-play { background-color: #f44336; }
+        #btn-timer-reset { background-color: #ff9800; display: none; }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* 폭죽 효과는 전체 화면 유지 */
+        #confettiCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        .quiz-section {
+            background-color: white;
+            padding: 15px;
+            border-top: 3px solid #00838f;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .quiz-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            width: 100%;
+        }
+
+        .quiz-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: #f5f5f5;
+            padding: 8px 15px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+
+        /* 2, 3단계용 넓은 퀴즈 아이템 */
+        .quiz-item-wide {
+            flex-direction: column;
+            align-items: flex-start;
+            font-size: 1.1rem;
+            width: 100%;
+            max-width: 800px;
+            background: #fff9c4;
+            border-color: #fbc02d;
+        }
+
+        .quiz-item span.num {
+            background: #00838f;
+            color: white;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1rem;
+        }
+
+        input[type="text"] {
+            width: 80px;
+            padding: 6px;
+            font-size: 1.1rem;
+            text-align: center;
+            border: 2px solid #ccc;
+            border-radius: 5px;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        input.correct {
+            border-color: #4caf50;
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            pointer-events: none;
+            font-weight: bold;
+        }
+
+        .check-icon { display: none; color: #4caf50; font-weight: bold; font-size: 1.2rem; }
+
+        .success-message {
+            color: #d32f2f;
+            font-weight: bold;
+            font-size: 1.2rem;
+            animation: pop 0.5s ease-out;
+            text-align: center;
+        }
+
+        /* 다음 단계로 버튼 공통 스타일 */
+        .btn-next-stage {
+            background-color: #2ecc71;
+            color: white;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 30px;
+            padding: 12px 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(46, 204, 113, 0.4);
+            animation: pulse 1.5s infinite;
+            display: none; /* 기본 숨김 */
+            margin-top: 5px;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.7); }
+            50% { transform: scale(1.05); box-shadow: 0 0 15px 5px rgba(46, 204, 113, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- 1280x720 스케일링 래퍼 -->
+    <div id="app-wrapper">
+        <header id="main-header">
+            <h1 id="header-title">🌊 1단계 : 파동의 구조</h1>
+            <p id="header-desc">번호에 해당하는 파동의 명칭(마루, 골, 파장, 진폭)을 아래 빈칸에 입력해 보세요!</p>
+        </header>
+
+        <main id="main-content">
+            <div class="controls">
+                <button id="btn-timer-reset" class="btn">⏱ 타이머 초기화</button>
+                <button id="btn-play" class="btn">⏸ 일시정지</button>
+            </div>
+            <canvas id="waveCanvas"></canvas>
+        </main>
+
+        <!-- 1단계 퀴즈 영역 -->
+        <section class="quiz-section" id="stage1-panel">
+            <div id="success-message1" class="success-message hidden">🎉 훌륭합니다! 1단계를 통과했습니다! 🎉</div>
+            <button id="btn-stage2" class="btn-next-stage" onclick="startStage2()">2단계: 주기 측정하기 ➔</button>
+            <div class="quiz-container" id="stage1-quiz">
+                <div class="quiz-item">
+                    <span class="num">1</span>
+                    <input type="text" data-answer="마루" onkeyup="checkAnswer1(this)" placeholder="입력">
+                    <span class="check-icon">✔</span>
+                </div>
+                <div class="quiz-item">
+                    <span class="num">2</span>
+                    <input type="text" data-answer="골" onkeyup="checkAnswer1(this)" placeholder="입력">
+                    <span class="check-icon">✔</span>
+                </div>
+                <div class="quiz-item">
+                    <span class="num">3</span>
+                    <input type="text" data-answer="파장" onkeyup="checkAnswer1(this)" placeholder="입력">
+                    <span class="check-icon">✔</span>
+                </div>
+                <div class="quiz-item">
+                    <span class="num">4</span>
+                    <input type="text" data-answer="진폭" onkeyup="checkAnswer1(this)" placeholder="입력">
+                    <span class="check-icon">✔</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2단계 퀴즈 영역 -->
+        <section class="quiz-section hidden" id="stage2-panel">
+            <div id="success-message2" class="success-message hidden">훌륭합니다! 파동의 '주기' 개념을 완벽히 이해했습니다!</div>
+            <button id="btn-stage3" class="btn-next-stage" onclick="startStage3()">3단계: 진동수 알아보기 ➔</button>
+            <div class="quiz-container" id="stage2-quiz">
+                <div class="quiz-item quiz-item-wide">
+                    <div style="margin-bottom: 5px;">
+                        <span class="num" style="background:#e67e22;">Q1</span> 
+                        오리(매질)가 <strong>마루에서 다음 마루</strong>까지 <span style="color:#d32f2f">1번 완전히 진동</span>하는 데 걸리는 시간을 무엇이라고 할까요?
+                    </div>
+                    <div style="margin-left: 36px;">정답: <input type="text" data-answer="주기" onkeyup="checkAnswer2(this)"> <span class="check-icon">✔</span></div>
+                </div>
+                <div class="quiz-item quiz-item-wide">
+                    <div style="margin-bottom: 5px;">
+                        <span class="num" style="background:#e67e22;">Q2</span> 
+                        <strong>타이머 초기화</strong>를 누르면 오리가 즉시 마루에서 출발합니다. 재생하여 <strong>다음 마루</strong>에 도착할 때의 시간(초)을 측정해 보세요.
+                    </div>
+                    <div style="margin-left: 36px;">정답: <input type="text" data-answer="2,2.0,2.00" onkeyup="checkAnswer2(this)" placeholder="숫자"> 초 <span class="check-icon">✔</span></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3단계 퀴즈 영역 (진동수) -->
+        <section class="quiz-section hidden" id="stage3-panel">
+            <div id="success-message3" class="success-message hidden">🏆 완벽합니다! 파동의 핵심 개념을 모두 마스터했습니다! 🏆</div>
+            <div class="quiz-container">
+                <div class="quiz-item quiz-item-wide" style="background: #f3e5f5; border-color: #ab47bc;">
+                    <div style="margin-bottom: 5px;">
+                        <span class="num" style="background:#8e44ad;">Q1</span> 
+                        매질이 <strong>1초 동안 진동하는 횟수</strong>를 무엇이라고 할까요? (단위는 <strong>Hz(헤르츠)</strong>를 사용합니다)
+                    </div>
+                    <div style="margin-left: 36px;">
+                        정답: <input type="text" data-answer="진동수" onkeyup="checkAnswer3(this)"> 
+                        <span class="check-icon">✔</span>
+                    </div>
+                </div>
+                <div class="quiz-item quiz-item-wide" style="background: #f3e5f5; border-color: #ab47bc;">
+                    <div style="margin-bottom: 5px;">
+                        <span class="num" style="background:#8e44ad;">Q2</span> 
+                        2단계에서 측정한 이 파동의 <strong>주기는 2초</strong>입니다. (1번 진동에 2초 소요)<br>
+                        그렇다면 이 파동의 <strong>진동수(1초 동안 진동하는 횟수)</strong>는 몇 Hz 일까요?
+                    </div>
+                    <div style="margin-left: 36px;">
+                        정답: <input type="text" data-answer="0.5,1/2" onkeyup="checkAnswer3(this)" placeholder="숫자"> Hz 
+                        <span class="check-icon">✔</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div> <!-- // app-wrapper 끝 -->
+
+    <canvas id="confettiCanvas"></canvas>
+
+    <script>
+        // ==========================================
+        // 🚀 절대적 스케일링 (Auto-Scaling) 처리 로직
+        // ==========================================
+        function applyAutoScaling() {
+            const wrapper = document.getElementById('app-wrapper');
+            const targetWidth = 1280;
+            const targetHeight = 720;
+            
+            // 현재 화면 크기에 맞춘 배율 계산 (최소 비율을 사용하여 화면 밖으로 나가지 않게 함)
+            const scale = Math.min(window.innerWidth / targetWidth, window.innerHeight / targetHeight);
+            
+            // 정중앙 배치 및 크기 조절
+            wrapper.style.transform = `translate(-50%, -50%) scale(${scale})`;
+            
+            // 스케일링 후 내부 캔버스 해상도 재정의
+            resizeCanvas();
+        }
+        
+        // 창 크기가 변경될 때마다 자동 스케일링 실행
+        window.addEventListener('resize', applyAutoScaling);
+
+
+        // ==========================================
+        // 캔버스 및 물리 엔진 로직
+        // ==========================================
+        const canvas = document.getElementById('waveCanvas');
+        const ctx = canvas.getContext('2d');
+        const btnPlay = document.getElementById('btn-play');
+        const btnTimerReset = document.getElementById('btn-timer-reset');
+        const mainContent = document.getElementById('main-content');
+
+        let width, height;
+        let isPlaying = true;
+        
+        let currentStage = 1;
+        let lastTime = performance.now();
+        let simTime = 0; 
+        let timeScale = 1.0; 
+        let basePhase = 0; 
+        
+        const wavePeriod = 2.0; 
+        const angularFreq = (2 * Math.PI) / wavePeriod; 
+
+        function resizeCanvas() {
+            // mainContent의 실제 픽셀 사이즈 기반으로 캔버스 크기 고정
+            width = canvas.width = mainContent.clientWidth;
+            height = canvas.height = mainContent.clientHeight;
+        }
+
+        // 초기 스케일링 및 캔버스 크기 설정
+        applyAutoScaling(); 
+
+        btnPlay.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            if (isPlaying) {
+                btnPlay.innerHTML = '⏸ 일시정지';
+                btnPlay.style.backgroundColor = '#f44336'; 
+                lastTime = performance.now(); 
+            } else {
+                btnPlay.innerHTML = '▶ 재생';
+                btnPlay.style.backgroundColor = '#4caf50'; 
+            }
+        });
+
+        function resetToCrest() {
+            simTime = 0;
+            const waveLength = width * 0.4;
+            const k = (Math.PI * 2) / waveLength;
+            const duckFixedX = width * 0.25;
+            basePhase = k * duckFixedX - (Math.PI / 2);
+        }
+
+        btnTimerReset.addEventListener('click', () => {
+            resetToCrest(); 
+        });
+
+        function drawTextWithHalo(text, x, y, color) {
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.strokeText(text, x, y);
+            ctx.fillStyle = color;
+            ctx.fillText(text, x, y);
+        }
+
+        function drawArrow(ctx, fromx, fromy, tox, toy, color) {
+            const headlen = 12; 
+            const dx = tox - fromx;
+            const dy = toy - fromy;
+            const angle = Math.atan2(dy, dx);
+            
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.moveTo(fromx, fromy);
+            ctx.lineTo(tox, toy);
+            ctx.lineTo(tox - headlen * Math.cos(angle - Math.PI / 6), toy - headlen * Math.sin(angle - Math.PI / 6));
+            ctx.moveTo(tox, toy);
+            ctx.lineTo(tox - headlen * Math.cos(angle + Math.PI / 6), toy - headlen * Math.sin(angle + Math.PI / 6));
+            ctx.stroke();
+        }
+
+        function drawHighlightPoint(x, y, color) {
+            ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+            ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
+        }
+
+        function drawDuck(ctx, x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = '#ffca28';
+            ctx.beginPath(); ctx.ellipse(0, 0, 22, 16, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(15, -15, 12, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#333';
+            ctx.beginPath(); ctx.arc(18, -18, 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f57c00';
+            ctx.beginPath(); ctx.moveTo(26, -13); ctx.lineTo(38, -10); ctx.lineTo(26, -7); ctx.fill();
+            ctx.restore();
+        }
+
+        function draw(now) {
+            let dt = (now - lastTime) / 1000;
+            if (!dt || dt > 0.1) dt = 0.016; 
+            lastTime = now;
+
+            if (isPlaying) { simTime += (dt * timeScale); }
+
+            ctx.clearRect(0, 0, width, height);
+
+            const amplitude = height * 0.2;
+            const waveLength = width * 0.4;
+            const k = (Math.PI * 2) / waveLength;
+            const centerY = height * 0.55;
+
+            const currentPhase = basePhase + (angularFreq * simTime);
+
+            // 1. 기준선
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 8]);
+            ctx.moveTo(0, centerY);
+            ctx.lineTo(width, centerY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.font = 'bold 16px sans-serif';
+            drawTextWithHalo('진동의 중심', 15, centerY - 12, '#424242');
+
+            // 2. 파동
+            ctx.beginPath();
+            ctx.strokeStyle = '#0288d1';
+            ctx.lineWidth = 5;
+            for (let x = 0; x <= width; x++) {
+                const y = centerY - amplitude * Math.sin(k * x - currentPhase);
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.lineTo(width, height);
+            ctx.lineTo(0, height);
+            ctx.fillStyle = 'rgba(3, 169, 244, 0.15)';
+            ctx.fill();
+
+            // 3. 오리 위치
+            const duckFixedX = width * 0.25;
+            const duckY = centerY - amplitude * Math.sin(k * duckFixedX - currentPhase);
+            drawDuck(ctx, duckFixedX, duckY);
+
+            const duckArrowX = duckFixedX - 40; 
+            ctx.font = 'bold 15px sans-serif';
+            drawTextWithHalo('매질(오리) 진동 방향', duckArrowX - 35, centerY + amplitude + 50, '#e65100');
+            drawArrow(ctx, duckArrowX, centerY - amplitude - 25, duckArrowX, centerY + amplitude + 25, '#ff9800');
+            drawArrow(ctx, duckArrowX, centerY + amplitude + 25, duckArrowX, centerY - amplitude - 25, '#ff9800');
+
+            // 4. 파동 진행 방향
+            const waveDirX = width * 0.65;
+            const waveDirY = centerY - amplitude - 80;
+            ctx.font = 'bold 18px sans-serif';
+            drawTextWithHalo('파동 진행 방향', waveDirX - 20, waveDirY - 15, '#d32f2f');
+            drawArrow(ctx, waveDirX, waveDirY, waveDirX + 120, waveDirY, '#d32f2f');
+
+            // 5. 파동 구조 라벨링
+            ctx.font = 'bold 22px sans-serif';
+            
+            let crest1X = ((Math.PI / 2 + currentPhase) / k) % waveLength;
+            if(crest1X < 0) crest1X += waveLength; 
+            let crest2X = crest1X + waveLength;
+
+            let trough1X = ((3 * Math.PI / 2 + currentPhase) / k) % waveLength;
+            if(trough1X < 0) trough1X += waveLength; 
+            let trough2X = trough1X + waveLength;
+
+            ctx.globalAlpha = currentStage === 1 ? 1.0 : 0.25;
+
+            drawHighlightPoint(crest1X, centerY - amplitude, '#d32f2f');
+            drawHighlightPoint(crest2X, centerY - amplitude, '#d32f2f');
+            drawTextWithHalo('①', crest2X + 18, centerY - amplitude + 8, '#b71c1c');
+
+            drawHighlightPoint(trough1X, centerY + amplitude, '#1976d2');
+            drawHighlightPoint(trough2X, centerY + amplitude, '#1976d2');
+            drawTextWithHalo('②', trough2X + 18, centerY + amplitude + 8, '#0d47a1');
+
+            let topArrowY = centerY - amplitude - 45;
+            drawArrow(ctx, crest1X, topArrowY, crest2X, topArrowY, '#512da8');
+            drawArrow(ctx, crest2X, topArrowY, crest1X, topArrowY, '#512da8');
+            drawTextWithHalo('③', crest1X + waveLength / 2 - 11, topArrowY - 10, '#311b92');
+            
+            let btmArrowY = centerY + amplitude + 75;
+            drawArrow(ctx, trough1X, btmArrowY, trough2X, btmArrowY, '#512da8');
+            drawArrow(ctx, trough2X, btmArrowY, trough1X, btmArrowY, '#512da8');
+            drawTextWithHalo('③', trough1X + waveLength / 2 - 11, btmArrowY + 25, '#311b92');
+
+            ctx.strokeStyle = 'rgba(81, 45, 168, 0.4)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.moveTo(crest1X, centerY - amplitude); ctx.lineTo(crest1X, topArrowY); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(crest2X, centerY - amplitude); ctx.lineTo(crest2X, topArrowY); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(trough1X, centerY + amplitude); ctx.lineTo(trough1X, btmArrowY); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(trough2X, centerY + amplitude); ctx.lineTo(trough2X, btmArrowY); ctx.stroke();
+            ctx.setLineDash([]);
+
+            drawArrow(ctx, crest1X, centerY, crest1X, centerY - amplitude, '#00796b');
+            drawArrow(ctx, crest1X, centerY - amplitude, crest1X, centerY, '#00796b');
+            drawTextWithHalo('④', crest1X - 35, centerY - amplitude / 2 + 8, '#004d40');
+
+            drawArrow(ctx, trough1X, centerY, trough1X, centerY + amplitude, '#00796b');
+            drawArrow(ctx, trough1X, centerY + amplitude, trough1X, centerY, '#00796b');
+            drawTextWithHalo('④', trough1X - 35, centerY + amplitude / 2 + 8, '#004d40');
+
+            ctx.globalAlpha = 1.0;
+
+            // 타이머 표시 (2단계 및 3단계)
+            if (currentStage >= 2) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(15, 15, 200, 50); 
+                
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 22px Courier New';
+                ctx.fillText(`⏱ 시간: ${simTime.toFixed(2)} 초`, 25, 48);
+            }
+
+            requestAnimationFrame(draw);
+        }
+        requestAnimationFrame(draw);
+
+        // --- 1단계 로직 ---
+        let correctCount1 = 0;
+        function checkAnswer1(inputEl) {
+            if (inputEl.classList.contains('correct')) return;
+            const userAnswer = inputEl.value.trim().replace(/\s+/g, '');
+            const correctAnswer = inputEl.getAttribute('data-answer');
+
+            if (userAnswer === correctAnswer) {
+                inputEl.classList.add('correct');
+                inputEl.nextElementSibling.style.display = 'inline-block';
+                correctCount1++;
+
+                if (correctCount1 === 4) {
+                    document.getElementById('success-message1').classList.remove('hidden');
+                    document.getElementById('stage1-quiz').classList.add('hidden'); 
+                    document.getElementById('btn-stage2').style.display = 'inline-block'; 
+                    triggerConfetti(); 
+                    
+                    // 캔버스 크기 문제 방지차원 재호출 (DOM 변경 후 레이아웃 재정렬)
+                    setTimeout(resizeCanvas, 50);
+                }
+            }
+        }
+
+        // --- 2단계 로직 ---
+        function startStage2() {
+            currentStage = 2;
+            timeScale = 0.5; // 슬로우 모션
+            
+            document.getElementById('main-header').style.backgroundColor = '#d35400';
+            document.getElementById('header-title').innerHTML = '⏱ 2단계 : 주기 측정하기';
+            document.getElementById('header-desc').innerHTML = '<strong>[타이머 초기화]</strong> 버튼을 누르면 오리가 즉시 마루로 이동합니다.<br>재생 버튼을 눌러 오리가 <strong>다음 마루</strong>에 도착할 때까지 걸리는 시간을 측정해 보세요.<br><span style="color:#ffeb3b">(※ 정확한 측정을 위해 파동이 50% 느리게 진행됩니다.)</span>';
+            
+            document.getElementById('stage1-panel').classList.add('hidden');
+            document.getElementById('stage2-panel').classList.remove('hidden');
+            document.getElementById('btn-timer-reset').style.display = 'inline-block'; 
+
+            if(isPlaying) btnPlay.click(); 
+            resetToCrest();
+            
+            setTimeout(resizeCanvas, 50);
+        }
+
+        let correctCount2 = 0;
+        function checkAnswer2(inputEl) {
+            if (inputEl.classList.contains('correct')) return;
+            const userAnswer = inputEl.value.trim().replace(/\s+/g, '');
+            const correctAnswers = inputEl.getAttribute('data-answer').split(',');
+
+            if (correctAnswers.includes(userAnswer)) {
+                inputEl.classList.add('correct');
+                inputEl.nextElementSibling.style.display = 'inline-block';
+                correctCount2++;
+
+                if (correctCount2 === 2) { 
+                    document.getElementById('success-message2').classList.remove('hidden');
+                    document.getElementById('stage2-quiz').classList.add('hidden'); 
+                    document.getElementById('btn-stage3').style.display = 'inline-block'; 
+                    triggerConfetti(); 
+                    
+                    setTimeout(resizeCanvas, 50);
+                }
+            }
+        }
+
+        // --- 3단계 로직 ---
+        function startStage3() {
+            currentStage = 3;
+            timeScale = 1.0; 
+            
+            document.getElementById('main-header').style.backgroundColor = '#8e44ad';
+            document.getElementById('header-title').innerHTML = '⚡ 3단계 : 진동수 계산하기';
+            document.getElementById('header-desc').innerHTML = '주기와 반대되는 개념인 <strong>진동수</strong>에 대해 알아봅시다.<br>1초 동안 파동이 진행되는 모습을 관찰하고 빈칸을 채워보세요. <span style="color:#ffeb3b">(※ 파동이 다시 원래 속도로 돌아왔습니다.)</span>';
+            
+            document.getElementById('stage2-panel').classList.add('hidden');
+            document.getElementById('stage3-panel').classList.remove('hidden');
+
+            if(isPlaying) btnPlay.click(); 
+            resetToCrest();
+            
+            setTimeout(resizeCanvas, 50);
+        }
+
+        let correctCount3 = 0;
+        function checkAnswer3(inputEl) {
+            if (inputEl.classList.contains('correct')) return;
+            const userAnswer = inputEl.value.trim().replace(/\s+/g, '').toLowerCase();
+            const correctAnswers = inputEl.getAttribute('data-answer').toLowerCase().split(',');
+
+            if (correctAnswers.includes(userAnswer)) {
+                inputEl.classList.add('correct');
+                inputEl.nextElementSibling.style.display = 'inline-block';
+                correctCount3++;
+
+                if (correctCount3 === 2) { 
+                    document.getElementById('success-message3').classList.remove('hidden');
+                    triggerConfetti(); 
+                }
+            }
+        }
+
+        // --- 축하 파티클(Confetti) 로직 ---
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const cCtx = confettiCanvas.getContext('2d');
+        let confettiParticles = [];
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function triggerConfetti() {
+            const colors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4CAF50', '#8BC34A', '#FFEB3B', '#FFC107', '#FF9800', '#FF5722'];
+            for (let i = 0; i < 150; i++) {
+                confettiParticles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: Math.random() * -confettiCanvas.height - 50, 
+                    r: Math.random() * 6 + 4, 
+                    dx: Math.random() * 4 - 2, 
+                    dy: Math.random() * 5 + 3, 
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    tilt: Math.random() * 10,
+                    tiltAngleInc: (Math.random() * 0.07) + 0.05,
+                    tiltAngle: 0
+                });
+            }
+            requestAnimationFrame(drawConfetti);
+        }
+
+        function drawConfetti() {
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            let activeParticles = false;
+
+            for (let i = 0; i < confettiParticles.length; i++) {
+                let p = confettiParticles[i];
+                cCtx.beginPath();
+                cCtx.lineWidth = p.r;
+                cCtx.strokeStyle = p.color;
+                
+                p.tiltAngle += p.tiltAngleInc;
+                p.y += p.dy;
+                p.x += Math.sin(p.tiltAngle) * 2 + p.dx;
+
+                cCtx.moveTo(p.x + p.tilt + p.r, p.y);
+                cCtx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r);
+                cCtx.stroke();
+
+                if (p.y <= confettiCanvas.height) activeParticles = true;
+            }
+
+            if (activeParticles) {
+                requestAnimationFrame(drawConfetti);
+            } else {
+                cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                confettiParticles = []; 
+            }
+        }
+    </script>
+</body>
+</html>
