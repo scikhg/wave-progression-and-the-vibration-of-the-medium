@@ -1,0 +1,1 @@
+# wave-progression-and-the-vibration-of-the-medium
